@@ -1,0 +1,86 @@
+.knowledge-base {
+  max-width: 1920px;
+  min-height: calc(100vh - 2 * clamp(16px, 3vw, 48px));
+  margin: 0 auto;
+  padding: clamp(24px, 3vw, 48px);
+  border-radius: 20px;
+  background-color: #fff;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+}
+
+.knowledge-base__title {
+  margin-bottom: 32px;
+  font-family: "Space Grotesk", Arial, Helvetica, sans-serif;
+  font-size: clamp(32px, 3.4vw, 64px);
+  font-weight: 500;
+  line-height: 1.1;
+}
+
+.knowledge-base__content {
+  width: 100%;
+}
+
+.knowledge-base__label {
+  margin-bottom: 20px;
+  font-size: clamp(18px, 1.8vw, 32px);
+}
+
+.knowledge-base__status,
+.knowledge-base__empty,
+.knowledge-base__error {
+  margin-top: 16px;
+}
+
+.knowledge-base__error {
+  color: #b42318;
+}
+
+.knowledge-base__document-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 16px 0 40px;
+  list-style: none;
+}
+
+.knowledge-base__document {
+  flex: 1 1 280px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px;
+  border-radius: 16px;
+  background-color: #f3f3f3;
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+
+.knowledge-base__delete-button {
+  flex: 0 0 auto;
+  padding: 0;
+  color: #1c1c1c;
+}
+
+.knowledge-base__delete-button svg {
+  width: 20px;
+  height: 20px;
+}
+
+.knowledge-base__save-button {
+  padding: 14px 24px;
+  border-radius: 14px;
+  background-color: #1c1c1c;
+  color: #fff;
+  font-size: 20px;
+}
+
+@media (max-width: 600px) {
+  .knowledge-base__title {
+    margin-bottom: 24px;
+  }
+
+  .knowledge-base__document-list {
+    margin-bottom: 28px;
+  }
+}

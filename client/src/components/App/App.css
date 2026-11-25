@@ -1,0 +1,6 @@
+.app {
+  font-family: "Work Sans", Arial, Helvetica, sans-serif;
+  min-height: 100vh;
+  padding: clamp(16px, 3vw, 48px);
+  background-color: #f2f1ef;
+}
