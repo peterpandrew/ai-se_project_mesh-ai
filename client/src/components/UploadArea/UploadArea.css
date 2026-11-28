@@ -7,7 +7,7 @@
   height: 145px;
   background: #f6f3ff;
   border-radius: 16px;
-  font-family: "Work Sans", Arial, Helvetica, sans-serif;
+  font-family: 'Work Sans', Arial, Helvetica, sans-serif;
   font-weight: 400;
   font-size: 14px;
   line-height: 120%;
@@ -23,15 +23,21 @@
   text-decoration: none;
 }
 
-.upload-area__label svg {
+.upload-area__icon {
+  display: block;
+  max-width: 100%;
   margin: 0 auto 8px;
+}
+
+.upload-area__icon-path {
+  transition: stroke-opacity 0.15s ease;
 }
 
 .upload-area__label:hover {
   color: rgba(28, 28, 28);
 }
 
-.upload-area__label:hover svg path {
+.upload-area__label:hover .upload-area__icon-path {
   stroke-opacity: 1;
 }
 
@@ -43,8 +49,16 @@
   display: none;
 }
 
-@media (max-width: 394px) {
-  .upload-area__label span {
-    display: none;
+@media (max-width: 600px) {
+  .upload-area {
+    height: auto;
+    min-height: 145px;
+    padding: 20px 12px;
+  }
+
+  .upload-area__label {
+    display: block;
+    width: 100%;
+    text-align: center;
   }
 }

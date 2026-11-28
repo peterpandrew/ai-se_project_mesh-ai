@@ -1,0 +1,16 @@
+.app-layout__backdrop {
+  display: none;
+}
+
+@media (max-width: 1200px) {
+  .app-layout__backdrop {
+    position: fixed;
+    z-index: 99;
+    top: 60.67px;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: block;
+    background: rgb(0 0 0 / 0.3);
+  }
+}
