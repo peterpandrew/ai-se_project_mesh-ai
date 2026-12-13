@@ -9,6 +9,7 @@ import {
   buildContext,
   getClient,
   LLM_MODEL,
+  stripThinking,
 } from '../utils/openai-client.js';
 import { cosineSimilarity } from '../utils/vector-search.js';
 
@@ -135,16 +136,14 @@ export const createMessage = async (
     model: LLM_MODEL,
     messages,
   });
-  const responseContent = completion.choices[0]?.message.content;
-
-  if (typeof responseContent !== 'string') {
-    throw new Error('The language model returned no text answer');
-  }
+  const answer =
+    stripThinking(completion.choices[0]?.message.content ?? '') ||
+    'No answer returned.';
 
   const assistantMessage = await Message.create({
     chatId: chat._id,
     role: 'assistant',
-    content: responseContent,
+    content: answer,
   });
 
   res.status(201).json({
@@ -158,4 +157,3 @@ export default {
   getMessages,
   createMessage,
 };
-

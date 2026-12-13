@@ -1,0 +1,150 @@
+.form-page {
+  min-height: 100vh;
+}
+
+.form-page__header {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 56px;
+  padding: 12px 20px;
+}
+
+.form-page__brand {
+  color: #1c1c1c;
+  font-family: 'Space Grotesk', Arial, Helvetica, sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.06em;
+}
+
+.form-page__logo {
+  display: block;
+  width: 16px;
+  height: 24px;
+  object-fit: contain;
+}
+
+.form-page__content {
+  width: min(100% - 32px, 440px);
+  margin: clamp(32px, 10vh, 96px) auto;
+}
+
+.form-page__title {
+  margin: 0;
+  color: #1c1c1c;
+  font-family: 'Space Grotesk', Arial, Helvetica, sans-serif;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.form-page__description {
+  margin: 12px 0 24px;
+  color: #4b5563;
+  font-family: 'Work Sans', Arial, Helvetica, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.form-page__tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 24px;
+  padding: 4px;
+  border-radius: 8px;
+  background-color: #f6f3ff;
+}
+
+.form-page__tab {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 40px;
+  border-radius: 6px;
+  color: #1c1c1c;
+  font-family: 'Work Sans', Arial, Helvetica, sans-serif;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.form-page__tab_active {
+  background-color: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+}
+
+.form-page__tab:focus-visible {
+  outline: 2px solid #9679d9;
+  outline-offset: 2px;
+}
+
+.form-page__form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.form-page__field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.form-page__label {
+  color: #1c1c1c;
+  font-family: 'Work Sans', Arial, Helvetica, sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.form-page__input {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  color: #1c1c1c;
+  font: inherit;
+}
+
+.form-page__input:focus-visible {
+  border-color: #9679d9;
+  outline: 2px solid rgb(150 121 217 / 0.25);
+}
+
+.form-page__status {
+  min-height: 20px;
+  margin: 0;
+  color: #b42318;
+  font-family: 'Work Sans', Arial, Helvetica, sans-serif;
+  font-size: 14px;
+}
+
+.form-page__submit {
+  min-height: 48px;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 8px;
+  background-color: #1c1c1c;
+  color: #fff;
+  font-family: 'Work Sans', Arial, Helvetica, sans-serif;
+  font-size: 16px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.form-page__submit:disabled {
+  background-color: #d1d5db;
+  color: #6b7280;
+  cursor: not-allowed;
+}
+
+.form-page__submit:not(:disabled):hover {
+  filter: brightness(0.86);
+}
+
+.form-page__submit:focus-visible {
+  outline: 2px solid #9679d9;
+  outline-offset: 2px;
+}

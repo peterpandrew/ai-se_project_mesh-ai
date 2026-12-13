@@ -2,6 +2,9 @@ import OpenAI from 'openai';
 
 export const LLM_MODEL = 'Qwen/Qwen3-32B';
 
+export const stripThinking = (text: string): string =>
+  text.replace(/<think>[\s\S]*?<\/think>\s*/g, '').trim();
+
 let client: OpenAI | undefined;
 
 export const getClient = (): OpenAI => {

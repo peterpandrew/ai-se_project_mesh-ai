@@ -41,6 +41,10 @@
   stroke-opacity: 1;
 }
 
+.upload-area--uploading .upload-area__label {
+  cursor: default;
+}
+
 .upload-area__label .underline {
   text-decoration: underline;
 }

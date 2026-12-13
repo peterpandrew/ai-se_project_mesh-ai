@@ -1,5 +1,7 @@
-import { NavLink } from 'react-router-dom';
+import { useState } from 'react';
+import { NavLink, useNavigate } from 'react-router-dom';
 import menuIcon from '../../assets/icon.png';
+import { useAuth } from '../../contexts/AuthContext';
 import './Header.css';
 
 type Props = {
@@ -13,12 +15,23 @@ export default function Header({
   onMenuClose,
   isMobileMenuOpen,
 }: Props) {
+  const navigate = useNavigate();
+  const { currentUser, logout } = useAuth();
+  const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
+
   function getNavLinkClass(
     { isActive }: { isActive: boolean },
     page: 'knowledge' | 'chat',
   ) {
     const baseClass = `header__nav-link header__nav-link_${page}`;
     return isActive ? `${baseClass} header__nav-link_active` : baseClass;
+  }
+
+  function handleLogout() {
+    setIsUserMenuOpen(false);
+    logout();
+    onMenuClose();
+    navigate('/login');
   }
 
   return (
@@ -62,6 +75,29 @@ export default function Header({
               Chat
             </span>
           </NavLink>
+          <div className="header__user-menu">
+            <button
+              className="header__nav-link header__user-trigger"
+              type="button"
+              aria-haspopup="menu"
+              aria-expanded={isUserMenuOpen}
+              onClick={() => setIsUserMenuOpen((isOpen) => !isOpen)}
+            >
+              {currentUser?.name ?? 'Account'}
+            </button>
+            {isUserMenuOpen && (
+              <div className="header__user-menu-dropdown" role="menu">
+                <button
+                  className="header__user-menu-logout"
+                  type="button"
+                  role="menuitem"
+                  onClick={handleLogout}
+                >
+                  Log out
+                </button>
+              </div>
+            )}
+          </div>
         </nav>
       </div>
     </header>

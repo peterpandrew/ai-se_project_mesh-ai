@@ -1,12 +1,13 @@
 import './KnowledgeBase.css';
 import { useEffect, useState } from 'react';
 import UploadArea from '../../components/UploadArea/UploadArea';
-import { getDocuments } from '../../utils/api';
+import { getDocuments, uploadDocument } from '../../utils/api';
 import type { KnowledgeDoc } from '../../utils/api';
 
 export default function KnowledgeBase() {
   const [documents, setDocuments] = useState<KnowledgeDoc[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -40,16 +41,30 @@ export default function KnowledgeBase() {
     void load();
   }, []);
 
-  const handleFileSelect = (file: File) => {
-    const newDoc: KnowledgeDoc = {
-      _id: Date.now().toString(),
-      title: file.name,
-      fileName: file.name,
-      userId: 'local',
-      createdAt: new Date().toISOString(),
-    };
-
-    setDocuments((currentDocuments) => [newDoc, ...currentDocuments]);
+  const handleFileSelect = async (file: File) => {
+    setIsUploading(true);
+    setError(null);
+    try {
+      const response = await uploadDocument(file);
+      const uploadedDocument = response.data;
+      if (!response.success || uploadedDocument === null) {
+        throw new Error(
+          response.error?.message ?? 'Failed to upload document.',
+        );
+      }
+      setDocuments((currentDocuments) => [
+        uploadedDocument,
+        ...currentDocuments,
+      ]);
+    } catch (uploadError) {
+      setError(
+        uploadError instanceof Error
+          ? uploadError.message
+          : 'Failed to upload document.',
+      );
+    } finally {
+      setIsUploading(false);
+    }
   };
 
   const handleDeleteDocument = (documentId: string) => {
@@ -63,7 +78,7 @@ export default function KnowledgeBase() {
       <h1 className="knowledge-base__title">Manage Your Knowledge Base</h1>
       <section className="knowledge-base__content">
         <p className="knowledge-base__label">Upload documents (PDF)</p>
-        <UploadArea onFileSelect={handleFileSelect} />
+        <UploadArea onFileSelect={handleFileSelect} isUploading={isUploading} />
         {isLoading && (
           <p className="knowledge-base__status" role="status">
             Loading documents...
@@ -79,7 +94,7 @@ export default function KnowledgeBase() {
             No documents yet.
           </p>
         )}
-        {error === null && documents.length > 0 && (
+        {documents.length > 0 && (
           <ul className="knowledge-base__document-list">
             {documents.map((doc) => (
               <li className="knowledge-base__document" key={doc._id}>
@@ -109,9 +124,6 @@ export default function KnowledgeBase() {
             ))}
           </ul>
         )}
-        <button className="knowledge-base__save-button" type="button">
-          Save
-        </button>
       </section>
     </div>
   );

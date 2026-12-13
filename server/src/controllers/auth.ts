@@ -59,7 +59,7 @@ export const registerUser = async (
     res.status(409).json({
       success: false,
       data: null,
-      error: { message: 'A user with this email already exists' },
+      error: { message: 'Email already in use' },
     });
     return;
   }
@@ -74,7 +74,7 @@ export const registerUser = async (
       res.status(409).json({
         success: false,
         data: null,
-        error: { message: 'A user with this email already exists' },
+        error: { message: 'Email already in use' },
       });
       return;
     }
@@ -93,10 +93,7 @@ export const registerUser = async (
   });
 };
 
-export const loginUser = async (
-  req: Request,
-  res: Response,
-): Promise<void> => {
+export const loginUser = async (req: Request, res: Response): Promise<void> => {
   const { email, password } = req.body ?? {};
 
   if (

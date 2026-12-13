@@ -1,4 +1,5 @@
 @import '/src/vendor/normalize.css';
+@import './assets/css/form.css';
 
 *,
 *::before,

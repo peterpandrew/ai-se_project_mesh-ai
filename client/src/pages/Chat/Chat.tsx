@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Dispatch, KeyboardEvent, SetStateAction } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import ReactMarkdown, { type Components } from 'react-markdown';
@@ -51,6 +51,7 @@ const markdownComponents: Components = {
 export default function Chat() {
   const { isMobileMenuOpen, setIsMobileMenuOpen } =
     useOutletContext<ChatOutletContext>();
+  const messagesEndRef = useRef<HTMLLIElement>(null);
   const [chats, setChats] = useState<ChatType[]>([]);
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
   const [chatsError, setChatsError] = useState<string | null>(null);
@@ -63,6 +64,13 @@ export default function Chat() {
   const [messageLoadAttempt, setMessageLoadAttempt] = useState<number>(0);
   const [input, setInput] = useState<string>('');
   const [isSending, setIsSending] = useState<boolean>(false);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'end',
+    });
+  }, [messages]);
 
   useEffect(() => {
     const loadChats = async () => {
@@ -189,11 +197,14 @@ export default function Chat() {
 
     try {
       const response = await sendMessage(activeChatId, messageText);
-      if (!response.success || response.data === null) {
+      const serverMessages = response.data;
+      if (!response.success || serverMessages === null) {
         throw new Error(response.error?.message ?? 'Failed to send message.');
       }
-      const assistantMessage = response.data;
-      setMessages((currentMessages) => [...currentMessages, assistantMessage]);
+      setMessages((currentMessages) => [
+        ...currentMessages.filter((message) => message._id !== userMessage._id),
+        ...serverMessages,
+      ]);
     } catch {
       const errorMessage: MessageType = {
         _id: Date.now().toString(),
@@ -408,6 +419,12 @@ export default function Chat() {
                       )}
                     </li>
                   ))}
+                  {isSending && (
+                    <li className="chat__message chat__message_assistant chat__message_thinking">
+                      Thinking…
+                    </li>
+                  )}
+                  <li className="chat__messages-end" ref={messagesEndRef} />
                 </ul>
               )}
               <div className="chat__input-bar">

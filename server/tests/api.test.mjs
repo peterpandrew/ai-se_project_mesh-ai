@@ -15,6 +15,7 @@ import { chunkText } from '../dist/utils/chunk.js';
 import {
   buildContext,
   getClient,
+  stripThinking,
 } from '../dist/utils/openai-client.js';
 
 const testJwtSecret = 'test-jwt-secret';
@@ -137,7 +138,7 @@ for (const [name, method, path, expectedStatus] of endpoints) {
     if (expectedStatus === 400) {
       assert.equal(body.success, false);
       assert.equal(body.data, null);
-      assert.equal(typeof body.error, 'string');
+      assert.equal(typeof body.error.message, 'string');
       return;
     }
 
@@ -175,8 +176,84 @@ test('protected resources reject missing and invalid bearer tokens', async () =>
       assert.equal(response.status, 401);
       assert.equal(body.success, false);
       assert.equal(body.data, null);
-      assert.equal(body.error, 'Authentication required');
+      assert.equal(
+        body.error.message,
+        authorization ? 'Invalid token' : 'No token provided',
+      );
     }
+  }
+});
+
+test('GET /users/me rejects requests without a token', async () => {
+  const response = await fetch(`${baseUrl}/users/me`);
+  const body = await response.json();
+
+  assert.equal(response.status, 401);
+  assert.deepEqual(body, {
+    success: false,
+    data: null,
+    error: { message: 'No token provided' },
+  });
+});
+
+test('GET /users/me returns the authenticated user without the password', async () => {
+  const originalFindById = User.findById;
+  const user = {
+    _id: 'user_001',
+    name: 'Test User',
+    email: 'user@example.com',
+  };
+  User.findById = (userId) => {
+    assert.equal(userId, 'user_001');
+    return {
+      select: async (fields) => {
+        assert.equal(fields, '-password');
+        return user;
+      },
+    };
+  };
+
+  try {
+    const token = jwt.sign({ userId: 'user_001' }, testJwtSecret);
+    const response = await fetch(`${baseUrl}/users/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(body, {
+      success: true,
+      data: {
+        userId: 'user_001',
+        name: 'Test User',
+        email: 'user@example.com',
+      },
+      error: null,
+    });
+  } finally {
+    User.findById = originalFindById;
+  }
+});
+
+test('GET /users/me returns 404 when the authenticated user does not exist', async () => {
+  const originalFindById = User.findById;
+  User.findById = () => ({ select: async () => null });
+
+  try {
+    const token = jwt.sign({ userId: 'missing_user' }, testJwtSecret);
+    const response = await fetch(`${baseUrl}/users/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const body = await response.json();
+
+    assert.equal(response.status, 404);
+    assert.deepEqual(body, {
+      success: false,
+      data: null,
+      error: { message: 'User not found' },
+    });
+  } finally {
+    User.findById = originalFindById;
   }
 });
 
@@ -304,7 +381,7 @@ test('getChat returns 404 when the chat is not owned by the user', async () => {
     assert.deepEqual(body, {
       success: false,
       data: null,
-      error: 'Chat not found',
+      error: { message: 'Chat not found' },
     });
   } finally {
     Chat.findOne = originalFindOne;
@@ -312,8 +389,9 @@ test('getChat returns 404 when the chat is not owned by the user', async () => {
   }
 });
 
-test('createChatMessage persists the exchange returned by getChat', async () => {
+test('createChatMessage strips model reasoning before persisting its response', async () => {
   const originalChatFindOne = Chat.findOne;
+  const originalDocumentFind = Document.find;
   const originalMessageFind = Message.find;
   const originalMessageCreate = Message.create;
   const originalApiKey = process.env.NEBIUS_API_KEY;
@@ -326,12 +404,17 @@ test('createChatMessage persists the exchange returned by getChat', async () => 
     assert.deepEqual(filter, { _id: 'chat_001', userId: 'user_001' });
     return chat;
   };
+  Document.find = async (filter) => {
+    assert.deepEqual(filter, { userId: 'user_001' });
+    return [];
+  };
   Message.find = (filter) => {
     assert.deepEqual(filter, { chatId: 'chat_001' });
     return {
-      sort: async () => [...storedMessages].sort(
-        (left, right) => left.createdAt - right.createdAt,
-      ),
+      sort: async () =>
+        [...storedMessages].sort(
+          (left, right) => left.createdAt - right.createdAt,
+        ),
     };
   };
   Message.create = async (message) => {
@@ -344,7 +427,13 @@ test('createChatMessage persists the exchange returned by getChat', async () => 
     return savedMessage;
   };
   client.chat.completions.create = async () => ({
-    choices: [{ message: { content: 'How can I help?' } }],
+    choices: [
+      {
+        message: {
+          content: '<think>internal reasoning</think>\nHow can I help?',
+        },
+      },
+    ],
   });
 
   try {
@@ -352,22 +441,19 @@ test('createChatMessage persists the exchange returned by getChat', async () => 
       { userId: 'user_001' },
       testJwtSecret,
     )}`;
-    const messageResponse = await fetch(
-      `${baseUrl}/chats/chat_001/messages`,
-      {
-        method: 'POST',
-        headers: {
-          Authorization: authorization,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ content: 'I need help.' }),
+    const messageResponse = await fetch(`${baseUrl}/chats/chat_001/messages`, {
+      method: 'POST',
+      headers: {
+        Authorization: authorization,
+        'Content-Type': 'application/json',
       },
-    );
+      body: JSON.stringify({ question: 'I need help.' }),
+    });
     const messageBody = await messageResponse.json();
 
     assert.equal(messageResponse.status, 201);
-    assert.equal(messageBody.data.userMessage.content, 'I need help.');
-    assert.equal(messageBody.data.assistantMessage.content, 'How can I help?');
+    assert.equal(messageBody.data[0].content, 'I need help.');
+    assert.equal(messageBody.data[1].content, 'How can I help?');
 
     const chatResponse = await fetch(`${baseUrl}/chats/chat_001`, {
       headers: { Authorization: authorization },
@@ -384,6 +470,7 @@ test('createChatMessage persists the exchange returned by getChat', async () => 
     );
   } finally {
     Chat.findOne = originalChatFindOne;
+    Document.find = originalDocumentFind;
     Message.find = originalMessageFind;
     Message.create = originalMessageCreate;
     client.chat.completions.create = originalCompletionCreate;
@@ -453,10 +540,7 @@ test('uploadDocument extracts, chunks, embeds, and stores the uploaded PDF', asy
     assert.deepEqual(createdChunks[0].embedding, [0.1, 0.2]);
     assert.equal(embeddingRequests.length, 1);
     assert.equal(embeddingRequests[0].model, 'Qwen/Qwen3-Embedding-8B');
-    assert.equal(
-      embeddingRequests[0].input,
-      createdChunks[0].text,
-    );
+    assert.equal(embeddingRequests[0].input, createdChunks[0].text);
   } finally {
     Document.create = originalCreate;
     Chunk.create = originalChunkCreate;
@@ -476,8 +560,23 @@ test('chunkText splits text into 500-character pieces', () => {
   const text = 'x'.repeat(1001);
   const chunks = chunkText(text);
 
-  assert.deepEqual(chunks.map((chunk) => chunk.length), [500, 500, 1]);
+  assert.deepEqual(
+    chunks.map((chunk) => chunk.length),
+    [500, 500, 1],
+  );
   assert.equal(chunks.join(''), text);
+});
+
+test('stripThinking removes reasoning blocks and their trailing whitespace', () => {
+  assert.equal(
+    stripThinking('<think>step one\nstep two</think>\n\nThe answer.'),
+    'The answer.',
+  );
+  assert.equal(
+    stripThinking('Only reasoning: <think>hidden</think>  '),
+    'Only reasoning:',
+  );
+  assert.equal(stripThinking('<think>no visible answer</think>'), '');
 });
 
 test('buildContext formats chunks and handles empty results', () => {
@@ -548,7 +647,14 @@ test("query returns an AI answer grounded in the user's most relevant document c
   client.chat.completions.create = async (request) => {
     completionRequests.push(request);
     return {
-      choices: [{ message: { content: 'Answer from the uploaded documents.' } }],
+      choices: [
+        {
+          message: {
+            content:
+              '<think>internal reasoning</think>\nAnswer from the uploaded documents.',
+          },
+        },
+      ],
     };
   };
 
@@ -608,7 +714,7 @@ test('registration rejects passwords shorter than eight characters', async () =>
   assert.equal(response.status, 400);
   assert.equal(body.success, false);
   assert.equal(body.data, null);
-  assert.equal(body.error, 'Password must be at least 8 characters');
+  assert.equal(body.error.message, 'Password must be at least 8 characters');
 });
 
 test('registration hashes the password and omits it from the response', async () => {
@@ -638,7 +744,11 @@ test('registration hashes the password and omits it from the response', async ()
       await bcrypt.compare('a-secure-password', savedUser.password),
       true,
     );
-    assert.deepEqual(Object.keys(body.data).sort(), ['_id', 'email', 'name']);
+    assert.deepEqual(Object.keys(body.data).sort(), [
+      'email',
+      'name',
+      'userId',
+    ]);
   } finally {
     User.findOne = originalFindOne;
     User.prototype.save = originalSave;
@@ -661,6 +771,8 @@ test('registration returns conflict when the email already exists', async () => 
     });
 
     assert.equal(response.status, 409);
+    const body = await response.json();
+    assert.equal(body.error.message, 'Email already in use');
   } finally {
     User.findOne = originalFindOne;
   }
@@ -688,7 +800,10 @@ test('login returns a signed token and user data without the password', async ()
     const body = await response.json();
 
     assert.equal(response.status, 200);
-    assert.equal(jwt.verify(body.data.token, secret).userId, user._id.toString());
+    assert.equal(
+      jwt.verify(body.data.token, secret).userId,
+      user._id.toString(),
+    );
     assert.equal(body.data.user.email, user.email);
     assert.equal('password' in body.data.user, false);
   } finally {
@@ -725,7 +840,7 @@ test('login uses the same unauthorized response for unknown users and bad passwo
       const body = await response.json();
 
       assert.equal(response.status, 401);
-      errors.push(body.error);
+      errors.push(body.error.message);
     }
 
     assert.equal(errors[0], errors[1]);
@@ -741,7 +856,7 @@ test('unknown routes use the 404 response envelope', async () => {
   assert.equal(response.status, 404);
   assert.equal(body.success, false);
   assert.equal(body.data, null);
-  assert.match(body.error, /Route GET \/not-found not found/);
+  assert.match(body.error.message, /Route GET \/not-found not found/);
 });
 
 test('health endpoint returns the standard success envelope', async () => {
@@ -769,7 +884,7 @@ test('errors use the 500 response envelope', async () => {
     assert.deepEqual(body, {
       success: false,
       data: null,
-      error: 'An error has occurred on the server',
+      error: { message: 'An error has occurred on the server' },
     });
     assert.equal(loggedErrors.length, 1);
   } finally {

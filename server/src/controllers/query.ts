@@ -6,15 +6,13 @@ import {
   buildContext,
   getClient,
   LLM_MODEL,
+  stripThinking,
 } from '../utils/openai-client.js';
 import { cosineSimilarity } from '../utils/vector-search.js';
 
 const MAX_CONTEXT_CHUNKS = 5;
 
-export const runQuery = async (
-  req: Request,
-  res: Response,
-): Promise<void> => {
+export const runQuery = async (req: Request, res: Response): Promise<void> => {
   const { question } = req.body ?? {};
 
   if (typeof question !== 'string' || !question.trim()) {
@@ -71,11 +69,9 @@ export const runQuery = async (
       },
     ],
   });
-  const answer = completion.choices[0]?.message.content;
-
-  if (typeof answer !== 'string') {
-    throw new Error('The language model returned no text answer');
-  }
+  const answer =
+    stripThinking(completion.choices[0]?.message.content ?? '') ||
+    'No answer returned.';
 
   res.status(200).json({
     success: true,
@@ -83,4 +79,3 @@ export const runQuery = async (
     error: null,
   });
 };
-
