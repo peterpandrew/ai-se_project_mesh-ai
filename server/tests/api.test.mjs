@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { unlink } from 'node:fs/promises';
+import { rm, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import bcrypt from 'bcrypt';
@@ -95,7 +95,6 @@ const endpoints = [
   ],
   ['POST /documents without a file', 'POST', '/documents', 400],
   ['GET /documents/:id', 'GET', '/documents/document_001', 200],
-  ['DELETE /documents/:id', 'DELETE', '/documents/document_001', 204],
   ['POST /query without a question', 'POST', '/query', 400],
 ];
 
@@ -147,6 +146,49 @@ for (const [name, method, path, expectedStatus] of endpoints) {
     assert.equal(body.error, null);
   });
 }
+
+test('DELETE /documents/:id removes the document, its chunks, and uploaded file', async () => {
+  const originalDocumentFindOne = Document.findOne;
+  const originalDocumentDeleteOne = Document.deleteOne;
+  const originalChunkDeleteMany = Chunk.deleteMany;
+  const fileName = `delete-test-${Date.now()}`;
+  const filePath = join(process.cwd(), 'uploads', fileName);
+  const document = { _id: 'document_001', fileName };
+
+  await writeFile(filePath, 'uploaded document');
+  Document.findOne = async (filter) => {
+    assert.deepEqual(filter, { _id: 'document_001', userId: 'user_001' });
+    return document;
+  };
+  Document.deleteOne = async (filter) => {
+    assert.deepEqual(filter, { _id: 'document_001', userId: 'user_001' });
+    return { deletedCount: 1 };
+  };
+  Chunk.deleteMany = async (filter) => {
+    assert.deepEqual(filter, { documentId: 'document_001' });
+    return { deletedCount: 1 };
+  };
+
+  try {
+    const response = await fetch(`${baseUrl}/documents/document_001`, {
+      method: 'DELETE',
+      headers: {
+        Authorization: `Bearer ${jwt.sign(
+          { userId: 'user_001' },
+          testJwtSecret,
+        )}`,
+      },
+    });
+
+    assert.equal(response.status, 204);
+    await assert.rejects(unlink(filePath), { code: 'ENOENT' });
+  } finally {
+    Document.findOne = originalDocumentFindOne;
+    Document.deleteOne = originalDocumentDeleteOne;
+    Chunk.deleteMany = originalChunkDeleteMany;
+    await rm(filePath, { force: true });
+  }
+});
 
 test('protected resources reject missing and invalid bearer tokens', async () => {
   const protectedEndpoints = [

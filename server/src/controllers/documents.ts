@@ -1,4 +1,5 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, rm } from 'node:fs/promises';
+import { basename, join } from 'node:path';
 import type { Request, Response } from 'express';
 import { PDFParse } from 'pdf-parse';
 import { chunkText } from '../utils/chunk.js';
@@ -73,7 +74,28 @@ export const uploadDocument = async (
   });
 };
 
-export const deleteDocument = (_req: Request, res: Response): void => {
+export const deleteDocument = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
+  const userId = req.user!.userId;
+  const document = await Document.findOne({ _id: req.params.id, userId });
+
+  if (!document) {
+    res.status(404).json({
+      success: false,
+      data: null,
+      error: { message: 'Document not found' },
+    });
+    return;
+  }
+
+  await Chunk.deleteMany({ documentId: document._id });
+  await Document.deleteOne({ _id: document._id, userId });
+  await rm(join(process.cwd(), 'uploads', basename(document.fileName)), {
+    force: true,
+  });
+
   res.status(204).end();
 };
 

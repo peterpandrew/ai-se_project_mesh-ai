@@ -1,7 +1,7 @@
 import './KnowledgeBase.css';
 import { useEffect, useState } from 'react';
 import UploadArea from '../../components/UploadArea/UploadArea';
-import { getDocuments, uploadDocument } from '../../utils/api';
+import { deleteDocument, getDocuments, uploadDocument } from '../../utils/api';
 import type { KnowledgeDoc } from '../../utils/api';
 
 export default function KnowledgeBase() {
@@ -67,10 +67,25 @@ export default function KnowledgeBase() {
     }
   };
 
-  const handleDeleteDocument = (documentId: string) => {
-    setDocuments((currentDocuments) =>
-      currentDocuments.filter((document) => document._id !== documentId),
-    );
+  const handleDeleteDocument = async (documentId: string) => {
+    setError(null);
+    try {
+      const response = await deleteDocument(documentId);
+      if (!response.success) {
+        throw new Error(
+          response.error?.message ?? 'Failed to delete document.',
+        );
+      }
+      setDocuments((currentDocuments) =>
+        currentDocuments.filter((document) => document._id !== documentId),
+      );
+    } catch (deleteError) {
+      setError(
+        deleteError instanceof Error
+          ? deleteError.message
+          : 'Failed to delete document.',
+      );
+    }
   };
 
   return (
@@ -98,11 +113,11 @@ export default function KnowledgeBase() {
           <ul className="knowledge-base__document-list">
             {documents.map((doc) => (
               <li className="knowledge-base__document" key={doc._id}>
-                <span>{doc.fileName}</span>
+                <span>{doc.title}</span>
                 <button
                   className="knowledge-base__delete-button"
                   type="button"
-                  aria-label={`Delete ${doc.fileName}`}
+                  aria-label={`Delete ${doc.title}`}
                   onClick={() => handleDeleteDocument(doc._id)}
                 >
                   <svg

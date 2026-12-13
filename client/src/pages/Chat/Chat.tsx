@@ -427,45 +427,49 @@ export default function Chat() {
                   <li className="chat__messages-end" ref={messagesEndRef} />
                 </ul>
               )}
-              <div className="chat__input-bar">
-                <textarea
-                  className="chat__input"
-                  placeholder="Ask any question"
-                  aria-label="Ask any question"
-                  value={input}
-                  onChange={(event) => setInput(event.target.value)}
-                  onKeyDown={handleKeyDown}
-                  disabled={isSending}
-                  rows={CHAT_INPUT_ROWS}
-                />
-                <button
-                  className="chat__send"
-                  type="button"
-                  aria-label="Send message"
-                  disabled={isSending || !input.trim()}
-                  onClick={() => void handleSend()}
-                >
-                  <svg
-                    className="chat__send-icon"
-                    width={CHAT_SEND_ICON_SIZE}
-                    height={CHAT_SEND_ICON_SIZE}
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    xmlns="http://www.w3.org/2000/svg"
-                    aria-hidden="true"
-                  >
-                    <path
-                      d="M21 3 10.5 13.5m10.5-10.5-6.7 18-4-7.3L3 10l18-7Z"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                </button>
-              </div>
             </>
           )}
       </div>
+      {activeChatId !== null &&
+        !isLoadingMessages &&
+        messagesError === null && (
+          <div className="chat__input-bar">
+            <textarea
+              className="chat__input"
+              placeholder="Ask any question"
+              aria-label="Ask any question"
+              value={input}
+              onChange={(event) => setInput(event.target.value)}
+              onKeyDown={handleKeyDown}
+              disabled={isSending}
+              rows={CHAT_INPUT_ROWS}
+            />
+            <button
+              className="chat__send"
+              type="button"
+              aria-label="Send message"
+              disabled={isSending || !input.trim()}
+              onClick={() => void handleSend()}
+            >
+              <svg
+                className="chat__send-icon"
+                width={CHAT_SEND_ICON_SIZE}
+                height={CHAT_SEND_ICON_SIZE}
+                viewBox="0 0 24 24"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+                aria-hidden="true"
+              >
+                <path
+                  d="M21 3 10.5 13.5m10.5-10.5-6.7 18-4-7.3L3 10l18-7Z"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
+          </div>
+        )}
     </div>
   );
 }
