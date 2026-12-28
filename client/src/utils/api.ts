@@ -30,6 +30,11 @@ export type ApiResponse<T> = {
 };
 
 const BASE_URL = '/api';
+const documentsCache = new Map<string, Promise<ApiResponse<KnowledgeDoc[]>>>();
+
+function invalidateDocumentsCache(userId: string) {
+  documentsCache.delete(userId);
+}
 
 function getErrorMessage(body: unknown): string | undefined {
   if (
@@ -112,11 +117,36 @@ export function loginUser(email: string, password: string) {
   );
 }
 
-export const getDocuments = (): Promise<ApiResponse<KnowledgeDoc[]>> =>
-  request<KnowledgeDoc[]>(`${BASE_URL}/documents`);
+export async function getDocuments(
+  userId: string,
+): Promise<ApiResponse<KnowledgeDoc[]>> {
+  const cachedRequest = documentsCache.get(userId);
+  if (cachedRequest) {
+    return cachedRequest;
+  }
+
+  const documentsRequest = request<KnowledgeDoc[]>(`${BASE_URL}/documents`);
+  documentsCache.set(userId, documentsRequest);
+
+  try {
+    const response = await documentsRequest;
+    if (!response.success || response.data === null) {
+      if (documentsCache.get(userId) === documentsRequest) {
+        invalidateDocumentsCache(userId);
+      }
+    }
+    return response;
+  } catch (error) {
+    if (documentsCache.get(userId) === documentsRequest) {
+      invalidateDocumentsCache(userId);
+    }
+    throw error;
+  }
+}
 
 export const uploadDocument = async (
   file: File,
+  userId: string,
 ): Promise<ApiResponse<KnowledgeDoc>> => {
   const formData = new FormData();
   formData.append('file', file);
@@ -143,13 +173,25 @@ export const uploadDocument = async (
     throw new Error(await readErrorMessage(response, 'Request failed'));
   }
 
+  invalidateDocumentsCache(userId);
   return response.json();
 };
 
-export const deleteDocument = (id: string): Promise<ApiResponse<null>> =>
-  request<null>(`${BASE_URL}/documents/${encodeURIComponent(id)}`, {
-    method: 'DELETE',
-  });
+export async function deleteDocument(
+  id: string,
+  userId: string,
+): Promise<ApiResponse<null>> {
+  const response = await request<null>(
+    `${BASE_URL}/documents/${encodeURIComponent(id)}`,
+    {
+      method: 'DELETE',
+    },
+  );
+  if (response.success) {
+    invalidateDocumentsCache(userId);
+  }
+  return response;
+}
 
 export const getChats = (): Promise<ApiResponse<Chat[]>> =>
   request<Chat[]>(`${BASE_URL}/chats`);

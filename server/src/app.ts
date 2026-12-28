@@ -1,12 +1,13 @@
 import express from 'express';
 import { errorHandler, notFoundHandler } from './middleware/error.js';
-import { logger } from './middleware/logger.js';
+import { requestLogger } from './middleware/logger.js';
 import router from './routes/index.js';
 
 const app = express();
 
+app.set('trust proxy', 1);
+app.use(requestLogger);
 app.use(express.json());
-app.use(logger);
 app.use(router);
 
 app.get('/health', (req, res): void => {

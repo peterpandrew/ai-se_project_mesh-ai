@@ -1,7 +1,6 @@
-import dotenv from 'dotenv';
+import 'dotenv/config';
 import mongoose from 'mongoose';
-
-dotenv.config();
+import { logger } from './utils/logger.js';
 
 const { default: app } = await import('./app.js');
 const port = process.env.PORT || 3000;
@@ -9,9 +8,14 @@ const port = process.env.PORT || 3000;
 mongoose
   .connect(process.env.MONGO_URI!)
   .then(() => {
-    console.log('MongoDB connected');
-    app.listen(port, () => console.log(`Server running on port ${port}`));
+    logger.info('MongoDB connected');
+    app.listen(port, () => logger.info(`Server running on port ${port}`));
   })
-  .catch((err) => {
-    console.error('Connection error', err);
+  .catch((error: unknown) => {
+    logger.error('Connection error', {
+      stack:
+        error instanceof Error
+          ? (error.stack ?? error.message)
+          : String(error),
+    });
   });

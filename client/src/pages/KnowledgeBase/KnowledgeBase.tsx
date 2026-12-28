@@ -1,51 +1,68 @@
 import './KnowledgeBase.css';
 import { useEffect, useState } from 'react';
 import UploadArea from '../../components/UploadArea/UploadArea';
+import { useAuth } from '../../contexts/AuthContext';
 import { deleteDocument, getDocuments, uploadDocument } from '../../utils/api';
 import type { KnowledgeDoc } from '../../utils/api';
 
 export default function KnowledgeBase() {
+  const { currentUser } = useAuth();
+  const userId = currentUser?.userId;
   const [documents, setDocuments] = useState<KnowledgeDoc[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isLoading, setIsLoading] = useState<boolean>(Boolean(userId));
   const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    let isActive = true;
+
+    if (!userId) {
+      return () => {
+        isActive = false;
+      };
+    }
+
     const load = async () => {
+      setError(null);
+      setDocuments([]);
+      setIsLoading(true);
       try {
-        const response = await getDocuments();
+        const response = await getDocuments(userId);
         if (!response.success || response.data === null) {
           throw new Error(
             response.error?.message ?? 'Failed to load documents.',
           );
         }
-        const loadedDocuments = response.data;
-        setDocuments((currentDocuments) => {
-          const currentIds = new Set(
-            currentDocuments.map((document) => document._id),
-          );
-          return [
-            ...currentDocuments,
-            ...loadedDocuments.filter(
-              (document) => !currentIds.has(document._id),
-            ),
-          ];
-        });
+        if (isActive) {
+          setDocuments(response.data);
+        }
       } catch {
-        setError('Failed to load documents.');
+        if (isActive) {
+          setError('Failed to load documents.');
+        }
       } finally {
-        setIsLoading(false);
+        if (isActive) {
+          setIsLoading(false);
+        }
       }
     };
 
     void load();
-  }, []);
+    return () => {
+      isActive = false;
+    };
+  }, [userId]);
 
   const handleFileSelect = async (file: File) => {
+    if (!userId) {
+      setError('Unable to identify the current user.');
+      return;
+    }
+
     setIsUploading(true);
     setError(null);
     try {
-      const response = await uploadDocument(file);
+      const response = await uploadDocument(file, userId);
       const uploadedDocument = response.data;
       if (!response.success || uploadedDocument === null) {
         throw new Error(
@@ -68,9 +85,14 @@ export default function KnowledgeBase() {
   };
 
   const handleDeleteDocument = async (documentId: string) => {
+    if (!userId) {
+      setError('Unable to identify the current user.');
+      return;
+    }
+
     setError(null);
     try {
-      const response = await deleteDocument(documentId);
+      const response = await deleteDocument(documentId, userId);
       if (!response.success) {
         throw new Error(
           response.error?.message ?? 'Failed to delete document.',

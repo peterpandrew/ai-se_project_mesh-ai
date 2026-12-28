@@ -17,6 +17,7 @@ import {
   getClient,
   stripThinking,
 } from '../dist/utils/openai-client.js';
+import { logger } from '../dist/utils/logger.js';
 
 const testJwtSecret = 'test-jwt-secret';
 const createPdf = (text) => {
@@ -914,9 +915,9 @@ test('health endpoint returns the standard success envelope', async () => {
 });
 
 test('errors use the 500 response envelope', async () => {
-  const originalConsoleError = console.error;
+  const originalLoggerError = logger.error;
   const loggedErrors = [];
-  console.error = (...args) => loggedErrors.push(args);
+  logger.error = (...args) => loggedErrors.push(args);
 
   try {
     const response = await fetch(`${baseUrl}/test-error`);
@@ -929,7 +930,9 @@ test('errors use the 500 response envelope', async () => {
       error: { message: 'An error has occurred on the server' },
     });
     assert.equal(loggedErrors.length, 1);
+    assert.ok(loggedErrors[0][0] instanceof Error);
+    assert.match(loggedErrors[0][0].stack, /Test error/);
   } finally {
-    console.error = originalConsoleError;
+    logger.error = originalLoggerError;
   }
 });

@@ -1,4 +1,5 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
+import { logger } from '../utils/logger.js';
 
 export const notFoundHandler: RequestHandler = (req, res): void => {
   res.status(404).json({
@@ -21,7 +22,7 @@ export const errorHandler: ErrorRequestHandler = (
     return;
   }
 
-  console.error(error);
+  logger.error(error);
   res.status(500).json({
     success: false,
     data: null,

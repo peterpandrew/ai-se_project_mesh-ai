@@ -1,10 +1,9 @@
-import type { NextFunction, Request, Response } from 'express';
+import morgan from 'morgan';
+import { logger as appLogger } from '../utils/logger.js';
 
-export const logger = (
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): void => {
-  console.log(`${req.method} ${req.path}`);
-  next();
-};
+const isProduction = process.env.NODE_ENV === 'production';
+
+export const requestLogger = morgan(
+  isProduction ? 'combined' : 'dev',
+  { stream: { write: (message) => appLogger.info(message.trim()) } },
+);
