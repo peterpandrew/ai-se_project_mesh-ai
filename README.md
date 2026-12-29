@@ -2,7 +2,7 @@
 
 MeshAI is a full-stack AI assistant where users upload documents to a personal knowledge base and ask questions about them through chat. It retrieves relevant document content to ground AI responses.
 
-**Live:** Not deployed yet; the production subdomain has not been provided.
+**Live:** [https://project2tripleten.csproject.org](https://project2tripleten.csproject.org)
 
 ## Tech stack
 
@@ -61,6 +61,6 @@ In PowerShell, use `Copy-Item .env.example server/.env` for the copy step. The V
 | `MONGO_URI` | MongoDB connection string. Use `mongodb://localhost:27017/meshai` for local development; Compose configures the backend to use its MongoDB service. |
 | `JWT_SECRET` | Secret used to sign and verify authentication tokens. Use a strong, unique value. |
 | `NEBIUS_API_KEY` | API key used to access the Nebius AI service. |
-| `SITE_ADDRESS` | Hostname Caddy serves. Use `localhost` locally or the production subdomain when deployed. |
+| `SITE_ADDRESS` | Hostname Caddy serves, without an `https://` prefix. Use `localhost` locally or `project2tripleten.csproject.org` in production. |
 | `NODE_ENV` | Runtime environment; set to `production` for production logging and authentication rate limits. Compose sets this automatically. |
 | `PORT` | Backend HTTP port; optional and defaults to `3000`. |
