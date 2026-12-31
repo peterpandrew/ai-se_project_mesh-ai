@@ -12,6 +12,8 @@ project uses ESLint and Prettier to support consistent code quality.
 - Error handling for unknown routes and server errors.
 - A reusable cosine similarity helper in `src/utils/vector-search.ts` for
   embedding-based ranking.
+- A process-local cache in `src/utils/cache.ts` with methods to retrieve, store,
+  and delete cached values.
 - A dedicated message controller in `src/controllers/messages.ts` for fetching and
   creating chat messages.
 - A Postman collection with requests and response checks for the API endpoints,

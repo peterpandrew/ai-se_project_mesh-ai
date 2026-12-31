@@ -13,6 +13,11 @@ import Message from '../dist/models/message.js';
 import User from '../dist/models/user.js';
 import { chunkText } from '../dist/utils/chunk.js';
 import {
+  deleteCachedValue,
+  getCachedValue,
+  setCachedValue,
+} from '../dist/utils/cache.js';
+import {
   buildContext,
   getClient,
   stripThinking,
@@ -87,7 +92,6 @@ const endpoints = [
   ['POST /auth/register', 'POST', '/auth/register', 400],
   ['POST /auth/login', 'POST', '/auth/login', 400],
   ['POST /chats without title', 'POST', '/chats', 400],
-  ['DELETE /chats/:id', 'DELETE', '/chats/chat_001', 204],
   [
     'POST /chats/:id/messages without content',
     'POST',
@@ -363,6 +367,70 @@ test('getChats returns chats filtered by the logged-in user', async () => {
   }
 });
 
+test('deleteChat removes the owned chat and its messages', async () => {
+  const originalFindOneAndDelete = Chat.findOneAndDelete;
+  const originalMessageDeleteMany = Message.deleteMany;
+  const chat = { _id: 'chat_001' };
+  Chat.findOneAndDelete = async (filter) => {
+    assert.deepEqual(filter, { _id: 'chat_001', userId: 'user_001' });
+    return chat;
+  };
+  Message.deleteMany = async (filter) => {
+    assert.deepEqual(filter, { chatId: chat._id });
+    return { deletedCount: 2 };
+  };
+
+  try {
+    const response = await fetch(`${baseUrl}/chats/chat_001`, {
+      method: 'DELETE',
+      headers: {
+        Authorization: `Bearer ${jwt.sign(
+          { userId: 'user_001' },
+          testJwtSecret,
+        )}`,
+      },
+    });
+
+    assert.equal(response.status, 204);
+    assert.equal(await response.text(), '');
+  } finally {
+    Chat.findOneAndDelete = originalFindOneAndDelete;
+    Message.deleteMany = originalMessageDeleteMany;
+  }
+});
+
+test('deleteChat returns 404 without deleting messages when the chat is not owned', async () => {
+  const originalFindOneAndDelete = Chat.findOneAndDelete;
+  const originalMessageDeleteMany = Message.deleteMany;
+  Chat.findOneAndDelete = async () => null;
+  Message.deleteMany = async () => {
+    throw new Error('Messages should not be deleted when the chat is missing');
+  };
+
+  try {
+    const response = await fetch(`${baseUrl}/chats/chat_001`, {
+      method: 'DELETE',
+      headers: {
+        Authorization: `Bearer ${jwt.sign(
+          { userId: 'user_001' },
+          testJwtSecret,
+        )}`,
+      },
+    });
+    const body = await response.json();
+
+    assert.equal(response.status, 404);
+    assert.deepEqual(body, {
+      success: false,
+      data: null,
+      error: { message: 'Chat not found' },
+    });
+  } finally {
+    Chat.findOneAndDelete = originalFindOneAndDelete;
+    Message.deleteMany = originalMessageDeleteMany;
+  }
+});
+
 test('getChat returns an owned chat with messages sorted by creation time', async () => {
   const originalFindOne = Chat.findOne;
   const originalMessageFind = Message.find;
@@ -443,6 +511,7 @@ test('createChatMessage strips model reasoning before persisting its response', 
   const originalCompletionCreate = client.chat.completions.create;
   const chat = { _id: 'chat_001', title: 'Support chat' };
   const storedMessages = [];
+  let completionRequest;
   Chat.findOne = async (filter) => {
     assert.deepEqual(filter, { _id: 'chat_001', userId: 'user_001' });
     return chat;
@@ -469,15 +538,18 @@ test('createChatMessage strips model reasoning before persisting its response', 
     storedMessages.push(savedMessage);
     return savedMessage;
   };
-  client.chat.completions.create = async () => ({
-    choices: [
-      {
-        message: {
-          content: '<think>internal reasoning</think>\nHow can I help?',
+  client.chat.completions.create = async (request) => {
+    completionRequest = request;
+    return {
+      choices: [
+        {
+          message: {
+            content: '<think>internal reasoning</think>\nHow can I help?',
+          },
         },
-      },
-    ],
-  });
+      ],
+    };
+  };
 
   try {
     const authorization = `Bearer ${jwt.sign(
@@ -497,6 +569,7 @@ test('createChatMessage strips model reasoning before persisting its response', 
     assert.equal(messageResponse.status, 201);
     assert.equal(messageBody.data[0].content, 'I need help.');
     assert.equal(messageBody.data[1].content, 'How can I help?');
+    assert.equal(completionRequest.model, 'nvidia/Nemotron-3_5-Lightning');
 
     const chatResponse = await fetch(`${baseUrl}/chats/chat_001`, {
       headers: { Authorization: authorization },
@@ -610,6 +683,23 @@ test('chunkText splits text into 500-character pieces', () => {
   assert.equal(chunks.join(''), text);
 });
 
+test('cache stores, retrieves, and deletes values', () => {
+  const key = 'test:cache-lifecycle';
+  const value = { answer: 42 };
+  deleteCachedValue(key);
+
+  try {
+    assert.equal(getCachedValue(key), undefined);
+    setCachedValue(key, value);
+    assert.deepEqual(getCachedValue(key), value);
+    assert.equal(deleteCachedValue(key), true);
+    assert.equal(getCachedValue(key), undefined);
+    assert.equal(deleteCachedValue(key), false);
+  } finally {
+    deleteCachedValue(key);
+  }
+});
+
 test('stripThinking removes reasoning blocks and their trailing whitespace', () => {
   assert.equal(
     stripThinking('<think>step one\nstep two</think>\n\nThe answer.'),
@@ -720,7 +810,7 @@ test("query returns an AI answer grounded in the user's most relevant document c
     assert.equal(embeddingRequest.input, 'What is the answer?');
     assert.equal(embeddingRequest.model, 'Qwen/Qwen3-Embedding-8B');
     assert.equal(completionRequests.length, 1);
-    assert.equal(completionRequests[0].model, 'Qwen/Qwen3-32B');
+    assert.equal(completionRequests[0].model, 'nvidia/Nemotron-3_5-Lightning');
     assert.match(
       completionRequests[0].messages[1].content,
       /Best matching text/,

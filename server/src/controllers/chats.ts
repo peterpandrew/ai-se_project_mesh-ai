@@ -76,7 +76,25 @@ export const createChatMessage = async (
   res: Response,
 ): Promise<void> => createMessage(req, res);
 
-export const deleteChat = (_req: Request, res: Response): void => {
+export const deleteChat = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
+  const chat = await Chat.findOneAndDelete({
+    _id: req.params.id,
+    userId: req.user!.userId,
+  });
+
+  if (!chat) {
+    res.status(404).json({
+      success: false,
+      data: null,
+      error: { message: 'Chat not found' },
+    });
+    return;
+  }
+
+  await Message.deleteMany({ chatId: chat._id });
   res.status(204).end();
 };
 
