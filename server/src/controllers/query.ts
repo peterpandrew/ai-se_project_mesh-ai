@@ -19,7 +19,7 @@ export const runQuery = async (req: Request, res: Response): Promise<void> => {
     res.status(400).json({
       success: false,
       data: null,
-      error: { message: 'Question is required' },
+      error: { message: 'A question is required' },
     });
     return;
   }

@@ -52,7 +52,7 @@ export const createMessage = async (
     res.status(400).json({
       success: false,
       data: null,
-      error: { message: 'Question is required' },
+      error: { message: 'A question is required' },
     });
     return;
   }

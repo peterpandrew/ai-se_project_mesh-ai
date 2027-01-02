@@ -91,19 +91,20 @@ const endpoints = [
   ['GET /auth/me', 'GET', '/auth/me', 200],
   ['POST /auth/register', 'POST', '/auth/register', 400],
   ['POST /auth/login', 'POST', '/auth/login', 400],
-  ['POST /chats without title', 'POST', '/chats', 400],
+  ['POST /chats without title', 'POST', '/chats', 400, 'title'],
   [
     'POST /chats/:id/messages without content',
     'POST',
     '/chats/chat_001/messages',
     400,
+    'question',
   ],
   ['POST /documents without a file', 'POST', '/documents', 400],
   ['GET /documents/:id', 'GET', '/documents/document_001', 200],
-  ['POST /query without a question', 'POST', '/query', 400],
+  ['POST /query without a question', 'POST', '/query', 400, 'question'],
 ];
 
-for (const [name, method, path, expectedStatus] of endpoints) {
+for (const [name, method, path, expectedStatus, expectedErrorText] of endpoints) {
   test(name, async () => {
     const headers = {};
     if (
@@ -143,6 +144,9 @@ for (const [name, method, path, expectedStatus] of endpoints) {
       assert.equal(body.success, false);
       assert.equal(body.data, null);
       assert.equal(typeof body.error.message, 'string');
+      if (expectedErrorText) {
+        assert.ok(body.error.message.includes(expectedErrorText));
+      }
       return;
     }
 
